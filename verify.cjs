@@ -148,7 +148,7 @@ state.acquiredBasics={Mansion:true,Library:true};
  creditShopEarnings(1e18,215);recordShopUnlocks();
  assert(!level('Archmage')&&!list().includes('home:Town Ruler')&&!list().includes('gear:Observatory'));assert(!state.shopEarnings['Town Ruler']&&!state.shopEarnings.Observatory);
  state={...newLife(),hero:'Magnus',coins:1e18,voidHeart:true,paused:true};
- for(const e of catalog.filter(e=>e.rank))state.levels[e.rank]=e.requirements[e.rank];
+ for(const e of catalog.filter(e=>e.rank))state.levels[e.rank]=Math.max(state.levels[e.rank]||0,e.requirements[e.rank]);
 const postBasic=catalog.filter(e=>e.rank||voidShopItem(e));
 const shopTap=(action,name)=>screen.onclick({target:{closest:()=>({dataset:{act:action+':'+name}})}});
 for(const e of postBasic){assert(!list().includes(':'+e.name+'"'));assert(remaining(e.name).length)}
@@ -233,7 +233,7 @@ for(let i=0;i<10;i++){creditShopEarnings(1e30,1000);recordShopUnlocks()}
 for(const name of ['Void Realm','Void Universe','Void Orb','Void Dust']){assert(remaining(name).length);assert(!state.shopEarnings[name]);assert(!state.unlocked[name])}
 assert(nextVoidShop().includes('Void Reaver')&&nextVoidShop().includes('1,000'));
 assert(state.unlocked['Void Blade']);assert(state.unlocked['Pocket Dimension']);
-for(const [name,job,l,resource] of [['Void Realm','Void Reaver',100,1000],['Void Orb','Void Lord',100,1200],['Void Universe','Abyss God',100,1600],['Void Dust','Abyss God',250,1600]]){
+for(const [name,job,l,resource] of [['Void Realm','Void Reaver',100,1000],['Void Orb','Void Lord',500,1200],['Void Universe','Abyss God',100,1600],['Void Dust','Abyss God',250,1600]]){
  state.Void=resource-1;state.levels[job]=l;
  assert(voidMilestoneRequirements(entries[name]).length);
  state.Void=resource;state.levels[job]=l-1;assert(voidMilestoneRequirements(entries[name]).length);
@@ -268,5 +268,22 @@ const homes=['Mansion','Ashen keep','Astral tower','Celestial citadel','Planar s
 for(let i=1;i<homes.length;i++){assert(entries[homes[i]].effect>entries[homes[i-1]].effect);assert(entries[homes[i]].expense>entries[homes[i-1]].expense)}
 state={...newLife(),hero:'Magnus',voidEconomyVersion:1,job:'Chairman',home:'Planar sanctum',equipment:{Chronometer:true},coins:1e20};
 reviewVoidEconomy();assert(state.paused&&state.voidEconomyReview);assert.equal(state.voidEconomyVersion,2);assert.equal(state.coins,1e20);
-console.log('Verified base progression, orb collectibles and cumulative skill XP, Void jobs, Heart, legacy conversion and Void collection.');
+// Stockpiled money must not collapse a career's two shop milestones into one.
+for(const [job,gear,home,next] of [
+ ['Astral scholar','Star chart','Astral tower','Archmage'],
+ ['Archmage','Astral lens','Celestial citadel','Chronomancer'],
+ ['Chronomancer','Chronometer','Planar sanctum','Imperator']
+]){
+ const gearAt=entries[gear].requirements[job],homeAt=entries[home].requirements[job];
+ assert(gearAt<homeAt&&homeAt<entries[next].requirements[job]);
+ state={...newLife(),hero:'Magnus',coins:1e30,acquiredBasics:{Mansion:true,Library:true}};
+ state.shopEarnings[gear]=shopThreshold(entries[gear]);state.shopEarnings[home]=shopThreshold(entries[home]);
+ state.levels[job]=gearAt-1;assert(remaining(gear).length&&remaining(home).length);
+ state.levels[job]=gearAt;assert.equal(remaining(gear).length,0);assert(remaining(home).length);
+ state.levels[job]=homeAt;assert.equal(remaining(home).length,0);
+}
+// Existing earned equipment remains available after its future unlock changes.
+state={...newLife(),hero:'Magnus',voidHeart:true,Void:1200,levels:{'Void Lord':100},unlocked:{'Void Orb':true},acquiredBasics:{'Planar sanctum':true,Chronometer:true}};
+migrateVoid(state);assert.equal(remaining('Void Orb').length,0);
+console.log('Verified base progression, orb collectibles, career shop pacing, cumulative skill XP, Void jobs, Heart, legacy conversion and Void collection.');
 `,ctx);
