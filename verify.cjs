@@ -66,7 +66,7 @@ state.Void=74;state.levels['Void Amplification']=3000;assert(remaining('Mind Sei
 state.Void=75;state.levels={};assert.equal(remaining('Mind Seize').length,0);
 state.levels={};state.Void=1;
 assert(state.voidHeart&&state.voidPath&&age()===14);assert.deepEqual(Object.keys(state.orbs),[]);assert(portrait().includes('void-forms.svg'));
-tab='Shop';assert(!list().includes('Town Ruler'));tab='Jobs';assert(!list().includes('Corrupted')&&list().includes('Age 14/200'));tab='Skills';assert(!list().includes('skill:Absolute Wish'));
+tab='Shop';assert(!list().includes('Town Ruler'));tab='Jobs';assert(!list().includes('job:Corrupted')&&list().includes('<b>Corrupted</b>')&&list().includes('Age 14/200'));tab='Skills';assert(!list().includes('skill:Absolute Wish'));
 assert.equal(voidCatalog.filter(e=>e.group==='The Void').length,8);assert.equal(voidCatalog.filter(e=>e.group==='Void Manipulation').length,8);
 for(const e of voidCatalog){for(const key of Object.keys(e.requirements))assert(entries[key]||['Age','Evil','Coins','Void'].includes(key))}
 state.days=199*365;assert(remaining('Corrupted').length);state.days=200*365;assert(remaining('Corrupted').length);state.levels.Imperator=99;assert(remaining('Corrupted').length);state.levels.Imperator=100;state.Void=24;assert(remaining('Corrupted').length);state.Void=25;assert.equal(remaining('Corrupted').length,0);
@@ -76,13 +76,33 @@ tab='Shop';state.equipment.Book=true;
 state.unlocked.Book=true;
 assert(list().includes('<b>Book</b><small>'+String.fromCharCode(215)+entries.Book.effect+' '+entries.Book.description+'</small>'));
 delete state.equipment.Book;
-state.days=200*365;const evilBefore=state.Evil;state.Void=10;state.levels['Absolute Wish']=4;tab='Skills';assert(list().includes('+1.1 Void gain'));assert.equal(voidGain(),1.1);reset('Embrace Void');assert.equal(state.Void,11.1);assert.equal(state.Evil,evilBefore);assert(state.voidHeart);assert.equal(age(),14);
+state.days=200*365;const evilBefore=state.Evil;state.Void=10;state.levels['Void Influence']=0;state.levels['Absolute Wish']=4;tab='Skills';
+assert(list().includes('+0.1 base Void')&&list().includes('+1.1 total on Embrace'));
+assert.equal(voidGain(),1.1);reset('Embrace Void');assert.equal(state.Void,11.1);assert.equal(state.Evil,evilBefore);assert(state.voidHeart);assert.equal(age(),14);
+state.levels['Void Influence']=1000;state.Void=0;
+assert.equal(voidInfluencePayout(),0);assert.equal(voidGain(),1);
+state.Void=1;
+for(const [trained,bonus] of [[99,0],[100,1],[249,1],[250,2],[499,2],[500,3],[999,3],[1000,4],[2000,4]]){
+ state.levels['Void Influence']=trained;
+ assert.equal(voidInfluencePayout(),bonus);
+ assert.equal(voidGain(),1+bonus);
+}
+state.levels['Void Influence']=249;
+assert(progressGuidance().includes('next +1 at level 250'));
+state.levels['Void Influence']=1000;
+assert(progressGuidance().includes('+4 base Void gain')&&!progressGuidance().includes('next +1 at level'));
+state.Void=10;state.levels['Absolute Wish']=4;state.days=200*365;
+assert.equal(voidGain(),5.1);assert(list().includes('+0.1 base Void')&&list().includes('+5.1 total on Embrace'));
+reset('Embrace Void');assert.equal(state.Void,15.1);assert.equal(voidInfluencePayout(),0);assert.deepEqual(state.memory,{});
 for(const [name,,target] of relicRequirements('Second Heart')){
  if(name==='Age')state.days=target*365;else if(name!=='Void')state.levels[name]=target;
 }
 assert(!choices().includes('Second Heart'));state.Void=1599;reset('Second Heart');assert(!state.heartPair);state.Void=1600;state.days=350*365-1;assert(!choices().includes('Second Heart'));state.days++;assert(choices().includes('Second Heart'));reset('Second Heart');assert(state.heartPair&&!state.superHeart&&age()===14);
+assert(amulet().includes('void-heart-pair.webp')&&amulet().includes('Two separate Void Hearts')&&amulet().includes('Combine both Void Hearts'));
 assert.deepEqual(choices(),['Super Void Heart']);const lifeBefore=state.life;reset('Super Void Heart');
 assert(state.superHeart&&!state.heartPair&&state.life===lifeBefore);assert(!choices().includes('Super Void Heart'));
+assert(amulet().includes('Milestone complete')&&amulet().includes('super-void-heart.webp')&&!amulet().includes('void-heart-pair.webp'));
+assert(!amulet().includes('Void shop unlocks')||amulet().indexOf('Milestone complete')<amulet().indexOf('Void shop unlocks'));
 state.days=200*365;reset('Rebirth');assert(state.superHeart&&state.Void===1600);
 state.days=1300*365;state.Void=2100;assert.deepEqual(choices(),['Embrace Void','Rebirth']);
 Object.assign(state,{crossedRift:true,chrono:5,job:'Night courier',home:'Transit bunk',skill:'Neural link',levels:{'Void Fiend':100,'Neural link':70}});
@@ -152,7 +172,9 @@ state.acquiredBasics={Mansion:true,Library:true};
 const postBasic=catalog.filter(e=>e.rank||voidShopItem(e));
 const shopTap=(action,name)=>screen.onclick({target:{closest:()=>({dataset:{act:action+':'+name}})}});
 for(const e of postBasic){assert(!list().includes(':'+e.name+'"'));assert(remaining(e.name).length)}
-assert(nextVoidShop().includes('Select Planar sanctum')&&nextVoidShop().includes('Chronometer'));
+const nextShop=nextVoidShop();
+assert(nextShop.includes('Shop · ')&&nextShop.includes('Planar sanctum')&&nextShop.includes('Chronometer'));
+assert(nextShop.includes('<b>Town Ruler</b>')&&nextShop.includes('<b>Observatory</b>'));
 for(const [basic,action] of [['Mansion','home'],['Library','gear']]){
  shopTap(action,basic);
  for(const e of postBasic.filter(e=>e.prerequisite===basic))assert(remaining(e.name).length);
@@ -168,7 +190,7 @@ shopTap('home','Planar sanctum');creditShopEarnings(1e18,215);recordShopUnlocks(
 assert(state.acquiredBasics['Planar sanctum']&&state.acquiredBasics.Chronometer);
 state.Void=1600;for(const e of voidCatalog.filter(e=>e.group==='The Void'))state.levels[e.name]=1000;
 for(let i=0;i<7;i++){creditShopEarnings(1e18,215);recordShopUnlocks()}
-assert(list().includes('Town Ruler')&&list().includes('Void Armor'));assert.deepEqual(list().match(new RegExp('<h3>.*?</h3>','g')),['<h3>Properties</h3>','<h3>Equipment</h3>']);
+assert(list().includes('Town Ruler')&&list().includes('Void Armor'));assert.deepEqual(list().match(new RegExp('<h3>.*?</h3>','g')),['<h3>Remembered loadout</h3>','<h3>Properties</h3>','<h3>Equipment</h3>']);
 for(const hero of ['Magnus','Isabella']){
  for(const side of ['Evil','Angelic']){
    state={...newLife(),hero,[side]:1};state.days=lifespan()*365;
@@ -179,7 +201,7 @@ for(const hero of ['Magnus','Isabella']){
  reset('Rebirth');assert(portrait().includes('void-forms.svg'));
 }
 state={...newLife(),hero:'Magnus'};tab='Jobs';assert(list().includes('Beggar 0/10'));assert(!list().includes('job:Farmer'));assert(!list().includes('Fisherman'));
-state.levels.Beggar=10;assert(list().includes('job:Farmer')&&list().includes('Farmer 0/10')&&!list().includes('Fisherman'));
+state.levels.Beggar=10;assert(list().includes('job:Farmer')&&list().includes('Farmer 0/10')&&list().includes('<b>Fisherman</b>')&&!list().includes('job:Fisherman'));
 state={...newLife(),hero:'Magnus'};tab='Skills';const firstSkills=list();assert(firstSkills.includes('skill-requirement')&&!firstSkills.includes('Next unlock'));assert(!firstSkills.includes('skill:Productivity'));
 for(const section of ['Jobs','Shop']){tab=section;assert(list().includes('required-lock.png')&&!list().includes('Next unlock')&&!list().includes(String.fromCodePoint(0x1f512)))}
 state={...newLife(),hero:'Magnus',coins:1e14};tab='Shop';assert(!list().includes('Astral tower'));
@@ -285,5 +307,25 @@ for(const [job,gear,home,next] of [
 // Existing earned equipment remains available after its future unlock changes.
 state={...newLife(),hero:'Magnus',voidHeart:true,Void:1200,levels:{'Void Lord':100},unlocked:{'Void Orb':true},acquiredBasics:{'Planar sanctum':true,Chronometer:true}};
 migrateVoid(state);assert.equal(remaining('Void Orb').length,0);
-console.log('Verified base progression, orb collectibles, career shop pacing, cumulative skill XP, Void jobs, Heart, legacy conversion and Void collection.');
+state={...newLife(),hero:'Magnus',days:65*365,orbs:{Angelic:true},levels:{Strength:12},
+ home:'Tent',equipment:{Book:true},loadoutPreference:{home:'Tent',gear:['Book','Void Dust']}};
+reset('Rebirth');
+assert.deepEqual(state.memory,{Strength:12});assert.deepEqual(state.levels,{});
+assert.deepEqual(state.loadoutPreference,{home:'Tent',gear:['Book','Void Dust']});
+assert.equal(state.home,'Homeless');assert.deepEqual(state.equipment,{});
+assert.equal(state.coins,0);assert.deepEqual(state.shopEarnings,{});
+restoreAffordableLoadout();assert.equal(state.home,'Homeless');assert.deepEqual(state.equipment,{});
+state.job='Farmer';state.levels.Farmer=20;
+restoreAffordableLoadout();assert.equal(state.home,'Tent');assert.deepEqual(state.equipment,{});
+state.job='Miner';state.levels.Strength=10;
+restoreAffordableLoadout();assert.deepEqual(state.equipment,{Book:true});assert(upkeep()<pay(state.job));
+assert(!state.acquiredBasics['Planar sanctum']&&!state.acquiredBasics.Chronometer);
+state={...newLife(),hero:'Magnus',Angelic:445.87,days:200*365,levels:{Chairman:57,Immortality:1800,'Mana control':2000,'Apprentice mage':10}};
+const lifespanTip=progressGuidance();
+assert(lifespanTip.includes('Reach age 300')&&lifespanTip.includes('Immortality extends lifespan'));
+assert(lifespanTip.includes('Productivity for jobs')&&lifespanTip.includes('Rebirth keeps XP memories'));
+assert(lifespanTip.includes('Super immortality')&&lifespanTip.includes('Chairman 57/120'));
+state.levels['Super immortality']=100;
+assert(lifespan()>=300&&!progressGuidance().includes('years short'));
+console.log('Verified base progression, orb collectibles, career shop pacing, cumulative skill XP, Void jobs, Heart, legacy conversion, Void collection and affordable loadout restoration.');
 `,ctx);

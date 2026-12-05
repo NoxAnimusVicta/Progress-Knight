@@ -230,6 +230,58 @@ function rate(n){
 function pay(n){return Math.round(entries[n].income*voidIncomeMultiplier()*(['Advanced arcana','The Arcane Association','The Void'].includes(entries[n].group)?effect('All Seeing Eye'):1)*(1+Math.log10(level(n)+1))*effect("Demon's wealth")*effect('Bountiful Grace')*(entries[n].group==='Military'?effect('Strength'):1))}
 function price(n){return Math.round(entries[n].expense*effect('Bargaining')*effect('Intimidation')*effect('Healing Aura')*effect('Brainwashing')*effect('Abyss Manipulation'))}
 function upkeep(){return Object.keys(state.equipment).reduce((sum,n)=>sum+price(n),price(state.home))}
+function normalizeLoadoutPreference(preference){
+ const property=preference?.home;
+ const home=typeof property==='string'&&Object.hasOwn(entries,property)&&['Properties','Void properties'].includes(entries[property].group)?property:'Homeless';
+ const gear=Array.isArray(preference?.gear)?preference.gear:[];
+ return {home,gear:[...new Set(gear.filter(name=>typeof name==='string'&&Object.hasOwn(entries,name)&&['Misc','Void equipment'].includes(entries[name].group)))]};
+}
+function canRestoreLoadout(){return state.voidHeart||Boolean(state.orbs.Evil||state.orbs.Angelic)}
+function loadoutPreference(){
+ return normalizeLoadoutPreference(state.loadoutPreference??{home:state.home,gear:Object.keys(state.equipment)});
+}
+function recordShopSelection(name){
+ if(catalog.some(e=>e.prerequisite===name)&&(state.home===name||state.equipment[name]))state.acquiredBasics[name]=true;
+}
+function rememberLoadoutChoice(action,name){
+ const preference=loadoutPreference();
+ if(action==='home')preference.home=state.home;
+ if(action==='gear'){
+  preference.gear=preference.gear.filter(item=>item!==name);
+  if(state.equipment[name])preference.gear.push(name);
+ }
+ state.loadoutPreference=preference;
+ loadoutNotice='';
+}
+let loadoutNotice='';
+function loadoutRestorePanel(){
+ if(!canRestoreLoadout())return '';
+ const preference=loadoutPreference();
+ const hasPreference=preference.home!=='Homeless'||preference.gear.length>0;
+ return '<section class="card"><h3>Remembered loadout</h3><p>Restore selected property and gear as they unlock and fit your current income. Each life still earns its own unlocks.</p>'+
+  (hasPreference&&!dead()?button('restore-loadout','Restore affordable loadout'):'<p>'+(hasPreference?'Available in your next life.':'Your next property or equipment selection will be remembered.')+'</p>')+
+  '<p role="status">'+loadoutNotice+'</p></section>';
+}
+function restoreAffordableLoadout(){
+ if(!canRestoreLoadout()||dead())return;
+ const {home,gear}=loadoutPreference();
+ const income=pay(state.job);
+ let cost=upkeep();
+ let restored=0;
+ if(home!==state.home&&!remaining(home).length){
+  const nextCost=cost-price(state.home)+price(home);
+  if(nextCost<income){
+   state.home=home;cost=nextCost;recordShopSelection(home);restored++;
+  }
+ }
+ for(const name of gear){
+  if(state.equipment[name]||remaining(name).length)continue;
+  const nextCost=cost+price(name);
+  if(nextCost>=income)continue;
+  state.equipment[name]=true;cost=nextCost;recordShopSelection(name);restored++;
+ }
+ loadoutNotice=restored?'Restored '+restored+' '+(restored===1?'selection':'selections')+' · '+fmt(income-cost)+' coins net/day.':'No additional remembered selections are unlocked and affordable on this income.';
+}
 const recentGains=new Map();
 let showLevelFeedback=true;
 try{showLevelFeedback=localStorage.getItem('pk-level-feedback')!=='off'}catch{}
@@ -294,8 +346,13 @@ function nextVoidShop(){
  const lines=[];
  for(const [group,label] of [['Void properties','Next property'],['Void equipment','Next equipment']]){
    const next=shopEntries.find(e=>e.group===group&&remaining(e.name).length);
-   if(next){const missing=shopPrerequisites(next).filter(n=>!state.acquiredBasics[n]);if(missing.length){lines.push('<p>'+label+' &middot; Select '+missing.join(' and ')+'</p>');continue}}
-   if(next)lines.push('<p>'+label+' &middot; '+next.name+'<br>'+remaining(next.name).join('<br>')+'</p>');
+   if(!next)continue;
+   const missing=shopPrerequisites(next).filter(n=>!state.acquiredBasics[n]);
+   const requirements=missing.length?missing.map(n=>{
+     const unmet=remaining(n);
+     return 'Shop · '+(unmet.length?n+' · '+unmet.join(', '):'equip '+n);
+   }):remaining(next.name);
+   lines.push('<p>'+label+' · <b>'+next.name+'</b> · '+entryReward(next)+'<br>'+requirements.join('<br>')+'</p>');
  }
  return lines.length?'<section class="card"><h3>Void shop unlocks</h3>'+lines.join('')+'</section>':'';
 }
@@ -344,8 +401,12 @@ function alignmentGain(side){return alignmentPayout(side==='Evil'?(effect('Evil 
 // Bank in hundredths so small payouts accumulate exactly at relic thresholds.
 function roundVoid(value){return Number(value.toFixed(2))}
 function formatVoid(value){return value.toLocaleString(undefined,{maximumFractionDigits:2})}
+const voidInfluencePayoutLevels=[100,250,500,1000];
+function voidInfluencePayout(){
+ return state.voidHeart&&state.Void>=1?voidInfluencePayoutLevels.filter(target=>level('Void Influence')>=target).length:0;
+}
 function voidGain(){
- return state.voidHeart?alignmentPayout((1+level('Absolute Wish')*0.025+level('Void Embodiment')*entries['Void Embodiment'].effect)*(state.superHeart?2:1)):0;
+ return state.voidHeart?alignmentPayout((1+voidInfluencePayout()+level('Absolute Wish')*0.025+level('Void Embodiment')*entries['Void Embodiment'].effect)*(state.superHeart?2:1)):0;
 }
 // All levels are earned in the life in which the relic is claimed.
 function relicRequirements(path){
@@ -386,6 +447,8 @@ function reset(action){
   if(action==='Super Void Heart'){state.superHeart=true;state.heartPair=false;return}
 
   let {hero,life,Evil,Angelic,orbs}=state;
+  const preference=loadoutPreference();
+  loadoutNotice='';
   const memory={};
   if(action==='Rebirth'){
     Object.assign(memory,state.levels);
@@ -396,7 +459,7 @@ function reset(action){
   else if(action==='Second Heart')state.heartPair=true;
   else if(action==='Void Heart'){state.voidHeart=true;orbs={};Evil=0;Angelic=0}
   else if(action.endsWith(' orb')){orbs={...orbs,[action.split(' ')[0]]:true};Evil=0;Angelic=0}
-  state={...newLife(),hero,heartPair:state.heartPair,superHeart:state.superHeart,Void:state.Void,voidHeart:state.voidHeart,voidPath:state.voidPath||Boolean(orbs.Evil&&orbs.Angelic),devSpeed:state.devSpeed,life:life+1,Evil,Angelic,orbs,memory};
+  state={...newLife(),hero,heartPair:state.heartPair,superHeart:state.superHeart,Void:state.Void,voidHeart:state.voidHeart,voidPath:state.voidPath||Boolean(orbs.Evil&&orbs.Angelic),devSpeed:state.devSpeed,life:life+1,Evil,Angelic,orbs,memory,loadoutPreference:preference};
 }
 function save(){if(launchView!=='playing')return;try{localStorage.setItem(saveKey,JSON.stringify(state))}catch{statusText='Save unavailable in this browser.'}}
 let lastDeathShown=null;
@@ -452,6 +515,11 @@ function catalogArt(entry){
 }
 function voidArt(tile,size,label){
  return '<span role="img" aria-label="'+label+'" style="display:inline-block;flex:none;border-radius:6px;width:'+size+'px;height:'+size+'px;background:url(./void-icons.webp) '+(tile%3*50)+'% '+(Math.floor(tile/3)*50)+'%/300% 300%"></span>';
+}
+function heartMilestoneArtwork(title){
+ if(state.superHeart)return '<img src="./super-void-heart.webp" alt="Fused obsidian Heart with interwoven arteries and one violet core" width="166" height="166" style="display:block;max-width:100%;height:auto">';
+ if(state.heartPair)return '<img src="./void-heart-pair.webp" alt="Two separate Void Hearts" width="166" height="166" style="display:block;max-width:100%;height:auto">';
+ return voidArt(8,90,title);
 }
 function portrait(){
  if(dead()&&state.voidHeart){
@@ -535,11 +603,101 @@ function scheduleMotion(){
 function showAdvancedMagic(){
  return (level('Chairman')>=120&&level('Super immortality')>=10)||catalog.some(e=>e.group==='Advanced arcana'&&(state.job===e.name||state.skill===e.name||state.unlocked[e.name]||level(e.name)>0));
 }
+function entryReward(entry){
+ if(entry.income)return fmt(pay(entry.name))+' coins/day at level '+level(entry.name);
+ if(entry.expense!==undefined)return '×'+entry.effect+' '+(entry.description||'Happiness');
+ if(entry.name==='Mind Seize')return 'Trades Happiness for later Void jobs';
+ return entry.description;
+}
+function projectedShopNet(entry,action){
+ const cost=price(entry.name);
+ const change=action==='home'?((state.home===entry.name?0:cost)-price(state.home)):state.equipment[entry.name]?-cost:cost;
+ const net=pay(state.job)-upkeep()-change;
+ return (net>=0?'+':'−')+fmt(Math.abs(net))+' net/day'+(net<0?' · spends savings':'');
+}
+function guidanceTarget(entry){
+ const missing=remaining(entry.name);
+ if(!missing.length)return '';
+ let next=entry,goal;
+ const seen=new Set();
+ while(next&&!seen.has(next.name)){
+   seen.add(next.name);
+   const dependency=Object.entries(next.requirements).find(([name,target])=>entries[name]?.maxXp&&level(name)<target);
+   if(!dependency)break;
+   goal=dependency[1];
+   next=entries[dependency[0]];
+ }
+ const direction=next!==entry?' · '+(next.income?'Jobs':'Skills')+' → '+next.name+' to '+fmt(goal):'';
+ return '<p><b>'+entry.name+'</b> requires '+missing.join(', ')+direction+'</p>';
+}
+function payoutGuidance(resource,payout,target){
+ const balance=roundVoid(state[resource]+payout);
+ const shortfall=target==null?0:roundVoid(Math.max(0,target-balance));
+ const availability=age()<200?'At age 200, Embrace ':'Embrace ';
+ return '<p>'+availability+resource+' gives +'+formatVoid(payout)+' for '+formatVoid(balance)+' total'+
+   (target==null?'.':shortfall?' · '+formatVoid(shortfall)+' short of '+formatVoid(target)+'.':' · reaches '+formatVoid(target)+'.')+'</p>';
+}
+function survivalGuidance(target){
+ const projected=lifespan();
+ if(projected>=target)return '';
+ const goal='<p><b>Reach age '+target+'</b> · Lifespan '+fmt(projected)+' · '+fmt(Math.ceil(target-projected))+' years short.</p>';
+ const immortality=remaining('Immortality').length?guidanceTarget(entries.Immortality):
+   '<p>Skills → Immortality extends lifespan.</p>';
+ const preparation='<p>Build XP with Concentration for skills, Productivity for jobs, and Meditation for both. Equip affordable upgrades in Shop.</p>'+
+   '<p>'+ (dead()?'Train again after Rebirth. ':'')+'Rebirth keeps XP memories for your next attempt. Embracing an alignment clears those memories.</p>';
+ if(target===300){
+   const superImmortality=remaining('Super immortality').length?guidanceTarget(entries['Super immortality']):
+     '<p>Skills → Super immortality extends lifespan further.</p>';
+   const support=state.Evil?'Demon training boosts all XP; Demon’s wealth boosts pay.':state.Angelic?'Angel’s Guidance boosts all XP; Bountiful Grace boosts pay.':'';
+   return goal+immortality+superImmortality+(support?'<p>'+support+'</p>':'')+preparation;
+ }
+ const speed=remaining('Time warping').length?'<p>Mage 10 unlocks Time warping. It speeds up training as you work toward age '+target+'.</p>':
+   '<p>Skills → Time warping speeds up training as you work toward age '+target+'.</p>';
+ return goal+immortality+speed+preparation;
+}
+function progressGuidance(){
+ if(state.superHeart||state.heartPair)return '';
+ const wrap=body=>'<section class="card"><h3>Next steps</h3>'+body+'</section>';
+ if(state.voidHeart){
+   const groups=['The Arcane Association','Advanced arcana','The Void'];
+   const nextJob=groups.flatMap(group=>catalog.filter(e=>e.income&&e.group===group)).find(e=>remaining(e.name).length);
+   const milestones=[...new Set([...catalog.filter(e=>
+     e.group==='Void Manipulation'||e.group==='The Void').map(e=>e.requirements.Void),1600])].sort((a,b)=>a-b);
+   const target=milestones.find(n=>n>state.Void);
+   const unlocks=target==null?[]:catalog.filter(e=>['Void Manipulation','The Void'].includes(e.group)&&e.requirements.Void===target);
+   const milestone=target==null?'Void requirement met.':'<b>'+formatVoid(target)+' Void</b> · '+unlocks.map(e=>e.name).join(', ')+
+     (target===1600?' · Second Heart Void requirement':'');
+   const influenceLevel=level('Void Influence'),nextInfluence=voidInfluencePayoutLevels.find(n=>n>influenceLevel);
+   const influence=state.Void>=1?'<p>Void Influence · +'+voidInfluencePayout()+' base Void gain'+
+     (nextInfluence?' · next +1 at level '+formatVoid(nextInfluence):'')+'.</p>':'';
+   const remainingRelic=relicRequirements('Second Heart').find(([name,current,goal])=>name!=='Void'&&current<goal);
+   return wrap('<p>'+milestone+'</p>'+payoutGuidance('Void',voidGain(),target)+influence+
+     (nextJob?guidanceTarget(nextJob):remainingRelic?'<p>Second Heart · '+remainingRelic[0]+' '+fmt(remainingRelic[1])+' / '+fmt(remainingRelic[2])+'</p>':''));
+ }
+ if(state.voidPath)return '';
+ const side=state.Evil?'Evil':state.Angelic?'Angelic':null;
+ if(!side){
+   if(age()<65&&!state.orbs.Evil&&!state.orbs.Angelic)return '';
+   if(age()<200&&!state.orbs.Evil&&!state.orbs.Angelic)return wrap('<p>The eye changes at age 200.</p>'+survivalGuidance(200));
+   const paths=['Evil','Angelic'].filter(path=>!state.orbs[path]);
+   return wrap('<p>'+paths.join(' or ')+' opens at age 200. Both paths award an orb for the amulet.</p>');
+ }
+ const payoutSkills=side==='Evil'?['Evil control','Blood meditation']:['Pure Heart','Spiritual Meditation'];
+ const milestones=Array.from(new Set(catalog.filter(e=>pathResource[e.group]===side).map(e=>e.requirements[side]))).sort((a,b)=>a-b);
+ const target=milestones.find(n=>n>state[side]);
+ const unlockedAtTarget=catalog.filter(e=>pathResource[e.group]===side&&e.requirements[side]===target);
+ const payoutSkill=entries[payoutSkills.filter(n=>entries[n].requirements[side]<=state[side]).at(-1)];
+ const orbGap=relicRequirements(side).find(([,current,goal])=>current<goal);
+ return wrap(survivalGuidance(target==null?300:200)+(target==null?(orbGap?'<p>'+side+' Orb · '+orbGap[0]+' '+fmt(orbGap[1])+' / '+fmt(orbGap[2])+'</p>':'<p>'+side+' Orb ready to claim.</p>'):
+   '<p><b>'+formatVoid(target)+' '+side+'</b> · '+unlockedAtTarget.map(e=>e.name).join(', ')+(target===400?' · Orb resource requirement':'')+'</p>')+
+   (payoutSkill&&target!=null?payoutGuidance(side,alignmentGain(side),target)+(remaining(payoutSkill.name).length?
+     guidanceTarget(payoutSkill):'<p>Skills → '+payoutSkill.name+' raises your next '+side+' payout.</p>'):''));
+}
 function list(){
  const sections={Jobs:[['Common','Common work'],['Military','Military'],['Arcane','The Arcane Association',...(showAdvancedMagic()?['Advanced arcana']:[])],['Void',...(state.voidHeart?['The Void']:[])]],
     Skills:['Fundamentals','Combat','Magic',...(showAdvancedMagic()?['Advanced arcana']:[]),'Dark magic','Advanced dark magic','Light magic','Advanced Angelic','Void Manipulation'].map(group=>[group==='Advanced arcana'?'Advanced Magic':group,group]),
     Shop:[['Properties','Properties',...(state.voidHeart?['Void properties']:[])],['Equipment','Misc',...(state.voidHeart?['Void equipment']:[])]]};
- return sections[tab].map(([heading,...groups])=>{
+ return (tab==='Shop'?loadoutRestorePanel():'')+sections[tab].map(([heading,...groups])=>{
   const candidates=catalog.filter(e=>groups.includes(e.group)&&shopPrerequisites(e).every(n=>state.acquiredBasics[n])&&ownsSkillPath(state,e.group)&&(e.group!=='Advanced arcana'||Boolean(e.income)===(tab==='Jobs'))&&(!e.rank||level(e.rank)>=e.requirements[e.rank])&&(!e.side||state[e.side]>=e.requirements[e.side]));
   if(heading==='Advanced Magic'){
    const order=['Astral Body','All Seeing Eye','Alignment Resonance','Temporal Dimension','Brainwashing'];
@@ -553,16 +711,20 @@ function list(){
   const rows=candidates.map(e=>{
    const missing=remaining(e.name);
    if(missing.length){
-     if(!preview)preview='<div class="skill-requirement"><img src="./required-lock.png" alt=""><div><b>REQUIRED</b><small>'+missing.join('　')+'</small></div></div>';
+     if(!preview)preview='<div class="skill-requirement"><img src="./required-lock.png" alt=""><div><b>'+e.name+'</b><small>'+entryReward(e)+'</small><small>Requires '+missing.join(' · ')+'</small></div></div>';
      return '';
    }
    const n=e.name,g=e.group;
    const selected=[state.job,state.skill,state.home].includes(n)||state.equipment[n];
    const feedback=selected&&e.maxXp?levelGainLabel(n):'';
    const xpNote=e.maxXp?(dead()?' · '+fmt(state.xp[n]||0)+' / '+fmt(threshold(n))+' XP':' · '+fmt(rate(n))+' XP/day'):'';
-   const info=(n==='Absolute Wish'||n==='Void Embodiment')?('+'+voidGain()+' '+e.description):e.income?fmt(pay(n))+' coins/day':e.maxXp?(e.isPlusDescription?'+':'×')+effect(n).toFixed(2)+' '+e.description:'×'+e.effect+' '+(e.description||'Happiness');
    const action=e.income?'job':e.maxXp?'skill':(g==='Properties'||g==='Void properties')?'home':'gear';
-   return '<button class="row '+(selected?'on':'')+(feedback?' recent-level':'')+'" aria-pressed="'+Boolean(selected)+'" data-act="'+action+':'+n+'">'+(advancedArtNames.includes(n)?advancedArt(n):e.side&&e.expense!==undefined?alignmentArt(e.tile):voidCatalog.includes(e)?catalogArt(e):sprite(e.tile))+'<span><b>'+n+'</b><small>'+(info+xpNote)+'</small></span><span class="right">'+(action==='gear'?(selected?'On · ':'Off · '):selected?(feedback?'<small class="row-status level-gain">'+feedback+'</small>':'<small class="row-status">✓ Active</small>'):'')+(e.maxXp?'<span>Lv. '+level(n)+'</span>'+meter(n):fmt(price(n))+' / day')+'</span></button>';
+   const info=(n==='Absolute Wish'||n==='Void Embodiment')?('+'+formatVoid(level(n)*(n==='Absolute Wish'?0.025:e.effect))+' base Void · +'+formatVoid(voidGain())+' total on Embrace'):
+     n==='Void Influence'?'×'+effect(n).toFixed(2)+' '+e.description+' · +'+voidInfluencePayout()+' base Void':
+     n==='Mind Seize'?'÷'+effect(n).toFixed(2)+' Happiness':
+     e.income?fmt(pay(n))+' coins/day':e.maxXp?(e.isPlusDescription?'+':'×')+effect(n).toFixed(2)+' '+e.description:entryReward(e);
+   const shopNet=e.expense===undefined?'':'<small>'+(action==='gear'&&selected||action==='home'&&selected&&n!=='Homeless'?'If removed · ':'If equipped · ')+projectedShopNet(e,action)+'</small>';
+   return '<button class="row '+(selected?'on':'')+(feedback?' recent-level':'')+'" aria-pressed="'+Boolean(selected)+'" data-act="'+action+':'+n+'">'+(advancedArtNames.includes(n)?advancedArt(n):e.side&&e.expense!==undefined?alignmentArt(e.tile):voidCatalog.includes(e)?catalogArt(e):sprite(e.tile))+'<span><b>'+n+'</b><small>'+(info+xpNote)+'</small>'+shopNet+'</span><span class="right">'+(action==='gear'?(selected?'On · ':'Off · '):selected?(feedback?'<small class="row-status level-gain">'+feedback+'</small>':'<small class="row-status">✓ Active</small>'):'')+(e.maxXp?'<span>Lv. '+level(n)+'</span>'+meter(n):fmt(price(n))+' / day')+'</span></button>';
   }).join('');
   return rows||preview?'<h3>'+heading+'</h3>'+rows+preview:'';
  }).join('');
@@ -595,13 +757,16 @@ function amulet(){
      'Super Void Heart':'You cradle one Heart in each hand. They beat against one another until you turn the second to fit the first. The seam closes.'
    };
    const title=state.superHeart?'Super Void Heart':state.heartPair?'Two Void Hearts':state.voidHeart?'Void Heart':'The twin sockets';
-   const story=state.superHeart?'The Super Void Heart doubles your life-based XP bonus and your Void gain.':state.heartPair?'Two Hearts rest in the amulet. Turn them together to seal the bond.':state.voidHeart?'The fused orbs beat as one. From age 200, Embrace Void to begin training Void Influence. Collected Void strengthens all XP and income. Collect 10 Void to unlock Absolute Wish and increase the Void earned on future lives.':'The stones draw close whenever your pulse falters. At the end of this life, set them both into the copper eye to create the Void Heart.';
-   const details=pending==='Void Heart'?'Consume the amulet and both orbs. Both orb XP bonuses end. Be reborn at 14 with the Void Heart. Current levels, possessions and XP memories reset.':pending==='Super Void Heart'?'The two Hearts become one. All job and skill XP becomes twice your life number. Void gain doubles permanently. This life continues.':pending==='Embrace Void'?'Gain '+voidGain()+' Void. Current levels and all previous XP memories are cleared.':pending==='Rebirth'?'Begin a new life with your current levels as XP memories.':'Begin a new life. Current levels and XP memories reset. Void and permanent bonuses carry over.';
-   return '<h2>'+title+'</h2>'+(state.voidHeart?voidArt(8,90,title):sprite(artIndex.icons_amulet_65,76)+sprite(artIndex.icons_angelicorb,50)+sprite(artIndex.icons_evilorb,50))+'<p>'+story+'</p><p>Void · '+formatVoid(state.Void)+(state.voidHeart?'<br>Heart · all XP ×'+fmt(heartXpMultiplier())+'<br>Void &middot; all XP &times;'+formatVoid(voidXpMultiplier())+' &middot; income &times;'+formatVoid(voidIncomeMultiplier())+'<br>Void skill training &times;'+formatVoid(Math.max(1,state.Void)):'')+'</p>'+
-     (!state.voidHeart?heartForge():!state.heartPair&&!state.superHeart?relicProgress('Second Heart'):'')+
-     (state.voidHeart?nextVoidShop():'')+
-     available.filter(a=>a!=='Void Heart').map(a=>button('ask:'+a,titles[a])).join(' ')+
-     (pending?'<section class="card"><p>'+(passages[pending]||titles[pending])+'</p><p>'+details+'</p>'+button('accept',pending==='Embrace Void'?'Confirm Void':('Confirm '+pending))+' '+button('cancel','Keep playing')+'</section>':'');
+   const story=state.superHeart?'<strong>Milestone complete</strong><br>Both Hearts beat as one. Your Heart XP multiplier and Void gained on each claim are permanently doubled. You can continue this life.':state.heartPair?'Two Hearts rest in the amulet. Turn them together to seal the bond.':state.voidHeart?'The fused orbs beat as one. Collected Void strengthens all XP and income.':'The stones draw close whenever your pulse falters. At the end of this life, set them both into the copper eye to create the Void Heart.';
+   const details=pending==='Void Heart'?'Consume the amulet and both orbs. Both orb XP bonuses end. Be reborn at 14 with the Void Heart. Current levels, possessions and XP memories reset.':pending==='Super Void Heart'?'The Heart XP multiplier becomes twice your life number, and Void gain doubles permanently. This life continues.':pending==='Embrace Void'?'Gain '+voidGain()+' Void. Current levels and all previous XP memories are cleared.':pending==='Rebirth'?'Begin a new life with your current levels as XP memories.':'Begin a new life. Current levels and XP memories reset. Void and permanent bonuses carry over.';
+   return '<h2>'+title+'</h2>'+(state.voidHeart?heartMilestoneArtwork(title):sprite(artIndex.icons_amulet_65,76)+sprite(artIndex.icons_angelicorb,50)+sprite(artIndex.icons_evilorb,50))+'<p>'+story+'</p><p>Void · '+formatVoid(state.Void)+(state.voidHeart?'<br>Heart · all XP ×'+fmt(heartXpMultiplier())+'<br>Void &middot; all XP &times;'+formatVoid(voidXpMultiplier())+' &middot; income &times;'+formatVoid(voidIncomeMultiplier())+'<br>Void skill training &times;'+formatVoid(Math.max(1,state.Void)):'')+'</p>'+
+     (!state.voidHeart?heartForge():'')+
+     available.filter(a=>a!=='Void Heart').map(a=>['Second Heart','Super Void Heart'].includes(a)?'<button class="primary" data-act="ask:'+a+'">'+titles[a]+'</button>':button('ask:'+a,titles[a])).join(' ')+
+     (pending?'<section class="card"><p>'+(passages[pending]||titles[pending])+'</p><p>'+details+'</p>'+button('accept',pending==='Embrace Void'?'Confirm Void':('Confirm '+pending))+' '+button('cancel','Keep playing')+'</section>':'')+
+     progressGuidance()+
+     (state.voidHeart&&!state.heartPair&&!state.superHeart?relicProgress('Second Heart'):'')+
+     (canRestoreLoadout()?'<p>Use Restore affordable loadout in Shop to equip remembered selections after rebuilding their unlocks.</p>':'')+
+     (state.voidHeart?nextVoidShop():'');
 
 
  }
@@ -612,12 +777,13 @@ function amulet(){
  const chapter=years>=300&&(state.Evil||state.Angelic)?'broken':years>=200?(state.Evil?'evil':state.Angelic?'angelic':'paths'):years>=65?'eye':years>=45?'etching':'found';
  const inspection=years<65?'<p>The lid holds fast under your thumb.</p>':chapter==='eye'?'<p>Touch the eye to wake at fourteen. Your coins and equipment stay behind. Each remembered job or skill grants ×(1 + its level / 10) XP in your next life.</p><p>Concentration · ×'+(1+level('Concentration')/10).toFixed(1)+' next life. Around the rim are two hundred small notches.</p>':'';
  const artwork=sprite(artIndex['icons_amulet_'+art],90);
- return '<h2>Amulet</h2>'+(inspection?button('inspect',artwork+'<br>Inspect amulet'):artwork)+amuletStory[chapter]+heartForge()+
+ return '<h2>Amulet</h2>'+(inspection?button('inspect',artwork+'<br>Inspect amulet'):artwork)+amuletStory[chapter]+heartForge()+progressGuidance()+
  (state.Evil&&!state.orbs.Evil?relicProgress('Evil'):state.Angelic&&!state.orbs.Angelic?relicProgress('Angelic'):'')+
  (inspectingAmulet?inspection:'')+
  actions.map(a=>button('ask:'+a,a==='Rebirth'?'Touch the eye':a.endsWith('orb')?sprite(artIndex['icons_'+a.split(' ')[0].toLowerCase()+'orb'],44)+' Claim '+(a==='Angelic orb'?'Angelic Orb':'Evil Orb')+' · ×5 skill XP':embraceLabel(a,alignmentGain(a)))).join(' ')+
  (pending?'<div class="card"><p>'+(pending==='Rebirth'?'Your current levels become your next life’s XP memories.':'This resets your current levels and XP memories. Your earned orbs carry forward.')+'</p>'+button('accept',pending==='Embrace Void'?'Confirm Void':('Confirm '+pending))+' '+button('cancel','Keep playing')+'</div>':'')+
- '<p>Lives lived · '+state.life+'<br>Evil · '+state.Evil.toFixed(2)+'　Angelic · '+state.Angelic.toFixed(2)+'</p>'+Object.keys(state.orbs).map(o=>sprite(artIndex['icons_'+o.toLowerCase()+'orb'])+' '+o+' orb').join(' ');
+ '<p>Lives lived · '+state.life+'<br>Evil · '+state.Evil.toFixed(2)+'　Angelic · '+state.Angelic.toFixed(2)+'</p>'+Object.keys(state.orbs).map(o=>sprite(artIndex['icons_'+o.toLowerCase()+'orb'])+' '+o+' orb').join(' ')+
+ (canRestoreLoadout()?'<p>Use Restore affordable loadout in Shop to equip remembered selections after rebuilding their unlocks.</p>':'');
 }
 function render(){
  const focus=document.activeElement;
@@ -678,7 +844,10 @@ function advance(){
     const seconds=Math.min(30,elapsed-300);
     state.restedUntil=now+seconds*1000;
     state.restedSpeed=1.5+Math.min(6.5,elapsed/7200);
-    idleNotice='Away progress: '+fmt(state.days-startDays)+' game days credited. Rested speed ×'+state.restedSpeed.toFixed(2)+' for '+Math.ceil(seconds)+' seconds.';
+    const ignored=Math.ceil(elapsed-300);
+    const minutes=Math.floor(ignored/60),remainder=ignored%60;
+    const duration=[minutes?minutes+' min':'',remainder?remainder+' sec':''].filter(Boolean).join(' ');
+    idleNotice='Away progress capped at 5 minutes. '+fmt(state.days-startDays)+' game days credited, '+duration+' beyond the cap. Rested speed ×'+state.restedSpeed.toFixed(2)+' for '+Math.ceil(seconds)+' seconds.';
   }
  }
 }
@@ -711,11 +880,12 @@ screen.onclick=e=>{
  if(a==='pause'){state.paused=!state.paused;if(!state.paused&&state.voidEconomyReview){state.voidEconomyReview=false;upkeepNotice=''}}
  if(a==='devSpeed'&&[1,5,20].includes(Number(v)))state.devSpeed=Number(v);
  if(a==='warp')state.warp=!state.warp;
+ if(a==='restore-loadout'&&tab==='Shop')restoreAffordableLoadout();
  if(entries[v]&&(!voidCatalog.includes(entries[v])||state.voidHeart||entries[v].group==='Advanced dark magic'||entries[v].group==='Advanced arcana')&&!remaining(v).length&&!dead()){
   if(['job','skill'].includes(a))state[a]=v;
   if(a==='home')state.home=state.home===v?('Homeless'):v;
   if(a==='gear'){if(state.equipment[v])delete state.equipment[v];else state.equipment[v]=true}
-  if((a==='home'||a==='gear')&&catalog.some(e=>e.prerequisite===v)&&(state.home===v||state.equipment[v]))state.acquiredBasics[v]=true;
+  if(a==='home'||a==='gear'){recordShopSelection(v);rememberLoadoutChoice(a,v)}
  }
  save();render();
  if(switchWhileScrolled){
