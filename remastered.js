@@ -785,18 +785,44 @@ function amulet(){
  '<p>Lives lived · '+state.life+'<br>Evil · '+state.Evil.toFixed(2)+'　Angelic · '+state.Angelic.toFixed(2)+'</p>'+Object.keys(state.orbs).map(o=>sprite(artIndex['icons_'+o.toLowerCase()+'orb'])+' '+o+' orb').join(' ')+
  (canRestoreLoadout()?'<p>Use Restore affordable loadout in Shop to equip remembered selections after rebuilding their unlocks.</p>':'');
 }
+// Keep live controls and meters mounted across ticks, including when rows unlock.
+function updateScreen(html){
+ if(!document.createElement){screen.innerHTML=html;return}
+ const template=document.createElement('template');template.innerHTML=html;
+ const key=node=>node.nodeType===1?(node.getAttribute('data-act')||node.getAttribute('data-meter')||''):'';
+ const matches=(a,b)=>a.nodeType===b.nodeType&&(a.nodeType!==1||(a.tagName===b.tagName&&key(a)===key(b)));
+ function patch(parent,fresh){
+  let cursor=parent.firstChild;
+  for(const next of Array.from(fresh.childNodes)){
+   let current=cursor;
+   if(!current||!matches(current,next)){
+    current=Array.from(parent.childNodes).slice(cursor?Array.from(parent.childNodes).indexOf(cursor):parent.childNodes.length).find(n=>matches(n,next));
+    if(current)parent.insertBefore(current,cursor);
+    else {parent.insertBefore(next.cloneNode(true),cursor);continue}
+   }
+   if(current.nodeType===1){
+    for(const attr of Array.from(current.attributes))if(!next.hasAttribute(attr.name))current.removeAttribute(attr.name);
+    for(const attr of Array.from(next.attributes))if(current.getAttribute(attr.name)!==attr.value)current.setAttribute(attr.name,attr.value);
+    patch(current,next);
+   }else if(current.nodeValue!==next.nodeValue)current.nodeValue=next.nodeValue;
+   cursor=current.nextSibling;
+  }
+  while(cursor){const next=cursor.nextSibling;parent.removeChild(cursor);cursor=next}
+ }
+ patch(screen,template.content);
+}
 function render(){
  const focus=document.activeElement;
  const action=screen.contains?.(focus)?focus?.dataset?.act:null;
  draw();if(launchView==='playing'){bindMotion();scheduleMotion();}
- if(action){
+ if(action&&document.activeElement!==focus){
    const replacement=Array.from(screen.querySelectorAll('button[data-act]')).find(b=>b.dataset.act===action);
    replacement?.focus({preventScroll:true});
  }
 }
 function draw(){
  if(launchView==='menu'){
-   screen.innerHTML='<section class="launch main-menu"><img src="./icon-192.png" width="96" height="96" alt=""><h1>Progress Knight</h1><button type="button" class="primary" data-act="continue" '+(state.hero?'':'disabled')+'>Continue</button>'+(state.hero?'<p>'+state.hero+' · Life '+state.life+' · Age '+age()+'</p>':'')+'<button type="button" data-act="new-game">New Game</button></section>';
+   updateScreen('<section class="launch main-menu"><img src="./icon-192.png" width="96" height="96" alt=""><h1>Progress Knight</h1><button type="button" class="primary" data-act="continue" '+(state.hero?'':'disabled')+'>Continue</button>'+(state.hero?'<p>'+state.hero+' · Life '+state.life+' · Age '+age()+'</p>':'')+'<button type="button" data-act="new-game">New Game</button></section>');
    return;
  }
  if(launchView==='playing'&&state.hero&&dead()&&lastDeathShown!==state){
@@ -817,14 +843,14 @@ function draw(){
      const portrait=sprite(artIndex['avatar_'+name.toLowerCase()+'_14'],72);
      return `<button type="button" class="candidate ${selected?'on':''}" aria-pressed="${selected}" data-act="choose:${name}">${portrait}<span><strong>${name}</strong><small>Age 14</small><small class="talent">${talent} jobs XP ×1.1</small></span><span class="mark" aria-hidden="true">${selected?'✓':''}</span></button>`;
    }).join('');
-   screen.innerHTML=`<section class="launch"><h1>Choose your character</h1><div class="roster">${cards}</div><button type="button" class="primary" data-act="begin">Continue as ${chosen}</button><button type="button" data-act="back-menu">Back</button></section>`;
+   updateScreen(`<section class="launch"><h1>Choose your character</h1><div class="roster">${cards}</div><button type="button" class="primary" data-act="begin">Continue as ${chosen}</button><button type="button" data-act="back-menu">Back</button></section>`);
    return;
  }
  const notice=[upkeepNotice,idleNotice].filter(Boolean).map(t=>'<p>'+t+'</p>').join('');
  const noticePanel=notice?'<aside class="card">'+notice+button('dismiss-notice','Dismiss')+'</aside>':'';
  const rested=Date.now()<(state.restedUntil||0)?' · Rested speed ×'+state.restedSpeed.toFixed(2):'';const top='<div class="card profile">'+portrait()+'<div>'+(theme?'<small class="path-stat">'+({evil:'Evil · '+fmt(state.Evil),angelic:'Angelic · '+fmt(state.Angelic),void:'Void · '+formatVoid(state.Void)})[theme]+'</small>':'')+'<b>'+state.hero+'</b> · Life '+state.life+'<br><span data-clock>Age '+age()+' · '+Math.floor(state.days%365)+' days</span> · Lifespan '+Math.floor(lifespan())+'<br><span class="gold">◉ <span data-coins>'+fmt(state.coins)+'</span> · '+fmt(pay(state.job)-upkeep())+' net/day</span><br>Happiness ×'+happy().toFixed(2)+rested+'</div></div>';
  const nav=['Jobs','Skills','Shop',...(age()>=25||state.voidPath?['Amulet']:[])];
- screen.innerHTML='<div class="play-controls">'+top+'<nav aria-label="Game sections">'+nav.map(t=>button('tab:'+t,t==='Amulet'&&state.voidHeart?'Heart':t,t===tab)).join('')+'</nav></div>'+noticePanel+'<section class="card">'+(tab==='Amulet'?amulet():list())+'</section><footer>'+state.job+' · Lv. '+level(state.job)+'　'+state.skill+' · Lv. '+level(state.skill)+'<p>'+button('pause',state.paused?'Resume':'Pause')+' '+(level('Time warping')?button('warp','Time warping '+(state.warp?'on':'off'),state.warp):'')+'</p>'+'<p>Developer speed　'+[1,5,20].map(v=>button('devSpeed:'+v,v+'×',state.devSpeed===v)).join(' ')+'</p>'+statusText+'</footer>';
+ updateScreen('<div class="play-controls">'+top+'<nav aria-label="Game sections">'+nav.map(t=>button('tab:'+t,t==='Amulet'&&state.voidHeart?'Heart':t,t===tab)).join('')+'</nav></div>'+noticePanel+'<section class="card">'+(tab==='Amulet'?amulet():list())+'</section><footer>'+state.job+' · Lv. '+level(state.job)+'　'+state.skill+' · Lv. '+level(state.skill)+'<p>'+button('pause',state.paused?'Resume':'Pause')+' '+(level('Time warping')?button('warp','Time warping '+(state.warp?'on':'off'),state.warp):'')+'</p>'+'<p>Developer speed　'+[1,5,20].map(v=>button('devSpeed:'+v,v+'×',state.devSpeed===v)).join(' ')+'</p>'+statusText+'</footer>');
 }
 function advance(){
  if(launchView!=='playing')return;
