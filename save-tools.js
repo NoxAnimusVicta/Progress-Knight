@@ -60,6 +60,13 @@ function readBackup(text) {
   for(const [field,test] of [['job',e=>e.income],['skill',e=>e.maxXp&&!e.income],['home',e=>['Properties','Void properties'].includes(e.group)]]) {
     check(hasEntry(src[field])&&test(entries[src[field]]),field);dst[field]=src[field];
   }
+  if(src.loadoutPreference!==undefined){
+    const preference=src.loadoutPreference;
+    check(plain(preference)&&typeof preference.home==='string'&&Array.isArray(preference.gear),'remembered loadout');
+    const normalized=normalizeLoadoutPreference(preference);
+    check(normalized.home===preference.home&&normalized.gear.length===preference.gear.length,'remembered loadout selections');
+    dst.loadoutPreference=normalized;
+  }
   for(const field of ['equipment','unlocked','levels','xp','memory','orbs']){
     check(plain(src[field]),field);
     for(const [name,value] of Object.entries(src[field])){
