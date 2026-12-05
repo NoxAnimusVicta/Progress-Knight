@@ -1,13 +1,13 @@
 const saveKey = 'pk-remastered-191';
 // Catalog adapted from Symb1/progress_knight_2 at c099d6f for the Heart's separate Void economy.
 const voidCatalog=[
- {"name":"Corrupted","maxXp":100000000000000,"income":512000000,"group":"The Void","tile":0,"requirements":{"Age":200,"Imperator":100,"Void":25}},
+ {"name":"Corrupted","maxXp":12000000000000000,"income":512000000,"group":"The Void","tile":0,"requirements":{"Age":200,"Imperator":100,"Void":25}},
  {"name":"Void Slave","maxXp":5200000000000000,"income":1024000000,"group":"The Void","tile":1,"requirements":{"Corrupted":30,"Void":75}},
  {"name":"Void Fiend","maxXp":216000000000000000,"income":2048000000,"group":"The Void","tile":2,"requirements":{"Void Influence":3000,"Void Slave":200,"Void":150}},
  {"name":"Abyss Anomaly","maxXp":432000000000000000,"income":4096000000,"group":"The Void","tile":3,"requirements":{"Mind Seize":3000,"Void Fiend":200,"Void":400}},
  {"name":"Void Wraith","maxXp":2880000000000000000,"income":8192000000,"group":"The Void","tile":4,"requirements":{"Ceaseless Abyss":3400,"Abyss Anomaly":300,"Void":800}},
  {"name":"Void Reaver","maxXp":20800000000000000000,"income":25000000000,"group":"The Void","tile":5,"requirements":{"Void Amplification":3400,"Void Wraith":250,"Void":1000}},
- {"name":"Void Lord","maxXp":1200000000000000000,"income":100000000000,"group":"The Void","tile":6,"requirements":{"Void Symbiosis":3800,"Void Reaver":150,"Void":1200}},
+ {"name":"Void Lord","maxXp":400000000000000000,"income":100000000000,"group":"The Void","tile":6,"requirements":{"Void Symbiosis":3800,"Void Reaver":150,"Void":1200}},
  {"name":"Abyss God","maxXp":50000000000000000000,"income":1000000000000,"group":"The Void","tile":7,"requirements":{"Void Embodiment":4700,"Void Lord":750,"Void":1600}},
  {"name":"Absolute Wish","maxXp":100,"description":"Void gain","group":"Void Manipulation","tile":0,"requirements":{"Void":10}},
  {"name":"Void Amplification","maxXp":100,"effect":0.01,"description":"The Void XP","group":"Void Manipulation","tile":1,"requirements":{"Void":25}},
@@ -16,21 +16,21 @@ const voidCatalog=[
  {"name":"Void Symbiosis","maxXp":100,"effect":0.0015,"description":"Ability XP","group":"Void Manipulation","tile":4,"requirements":{"Void":400}},
  {"name":"Void Embodiment","maxXp":100,"effect":0.0025,"description":"Void gain","group":"Void Manipulation","tile":5,"requirements":{"Void":800}},
  {"name":"Abyss Manipulation","maxXp":100,"effect":-0.01,"description":"Reduced Expenses","group":"Void Manipulation","tile":6,"requirements":{"Void":1600}},
- {"name":"Town Ruler","expense":250000000000,"effect":600,"group":"Void properties","tile":0,"requirements":{"Coins":25000000000000,"Corrupted":10,"Void":25}},
- {"name":"City Ruler","expense":900000000000,"effect":1200,"group":"Void properties","tile":1,"requirements":{"Coins":90000000000000,"Void Slave":50,"Void":75}},
+ {"name":"Town Ruler","expense":55000000000,"effect":600,"group":"Void properties","tile":0,"requirements":{"Coins":5500000000000,"Corrupted":10,"Void":25}},
+ {"name":"City Ruler","expense":300000000000,"effect":1200,"group":"Void properties","tile":1,"requirements":{"Coins":30000000000000,"Void Slave":50,"Void":75}},
  {"name":"Nation Ruler","expense":2400000000000,"effect":2400,"group":"Void properties","tile":2,"requirements":{"Coins":240000000000000,"Void Fiend":100,"Void":150}},
- {"name":"Pocket Dimension","expense":12000000000000,"effect":5000,"group":"Void properties","tile":3,"requirements":{"Coins":1200000000000000,"Abyss Anomaly":150,"Void":400}},
+ {"name":"Pocket Dimension","expense":8000000000000,"effect":5000,"group":"Void properties","tile":3,"requirements":{"Coins":800000000000000,"Abyss Anomaly":150,"Void":400}},
  {"name":"Void Realm","expense":100000000000000,"effect":12000,"group":"Void properties","tile":4,"requirements":{"Coins":10000000000000000,"Void Reaver":100,"Void":1000}},
  {"name":"Void Universe","expense":6000000000000000,"effect":30000,"group":"Void properties","tile":5,"requirements":{"Coins":600000000000000000,"Abyss God":100,"Void":1600}},
- {"name":"Observatory","expense":80000000000,"effect":5,"description":"Magic XP","group":"Void equipment","tile":0,"requirements":{"Coins":8000000000000,"Corrupted":20,"Void":25}},
- {"name":"Mind's Eye","expense":500000000000,"effect":10,"description":"Fundamentals XP","group":"Void equipment","tile":1,"requirements":{"Coins":50000000000000,"Void Slave":100,"Void":75}},
+ {"name":"Observatory","expense":30000000000,"effect":5,"description":"Magic XP","group":"Void equipment","tile":0,"requirements":{"Coins":3000000000000,"Corrupted":20,"Void":25}},
+ {"name":"Mind's Eye","expense":120000000000,"effect":10,"description":"Fundamentals XP","group":"Void equipment","tile":1,"requirements":{"Coins":12000000000000,"Void Slave":100,"Void":75}},
  {"name":"Void Necklace","expense":1800000000000,"effect":3,"description":"Void Manipulation XP","group":"Void equipment","tile":2,"requirements":{"Coins":180000000000000,"Void Fiend":150,"Void":150}},
- {"name":"Void Armor","expense":6000000000000,"effect":3,"description":"The Void XP","group":"Void equipment","tile":3,"requirements":{"Coins":600000000000000,"Abyss Anomaly":200,"Void":400}},
+ {"name":"Void Armor","expense":4000000000000,"effect":3,"description":"The Void XP","group":"Void equipment","tile":3,"requirements":{"Coins":400000000000000,"Abyss Anomaly":200,"Void":400}},
  {"name":"Void Blade","expense":16000000000000,"effect":3,"description":"Ability XP","group":"Void equipment","tile":4,"requirements":{"Coins":1600000000000000,"Void Wraith":150,"Void":800}},
- {"name":"Void Orb","expense":400000000000000,"effect":3,"description":"Void Manipulation XP","group":"Void equipment","tile":5,"requirements":{"Coins":40000000000000000,"Void Lord":100,"Void":1200}},
+ {"name":"Void Orb","expense":400000000000000,"effect":3,"description":"Void Manipulation XP","group":"Void equipment","tile":5,"requirements":{"Coins":40000000000000000,"Void Lord":500,"Void":1200}},
  {"name":"Void Dust","expense":4000000000000000,"effect":3,"description":"The Void XP","group":"Void equipment","tile":6,"requirements":{"Coins":400000000000000000,"Abyss God":250,"Void":1600}},
- {"name":"Astral scholar","maxXp":1500000000000,"income":4000000,"group":"Advanced arcana","tile":0,"requirements":{"Chairman":120,"Super immortality":10}},
- {"name":"Archmage","maxXp":6000000000000,"income":16000000,"group":"Advanced arcana","tile":1,"requirements":{"Astral scholar":25,"Astral Body":50}},
+ {"name":"Astral scholar","maxXp":12000000000000,"income":4000000,"group":"Advanced arcana","tile":0,"requirements":{"Chairman":120,"Super immortality":10}},
+ {"name":"Archmage","maxXp":12000000000000,"income":16000000,"group":"Advanced arcana","tile":1,"requirements":{"Astral scholar":25,"Astral Body":50}},
  {"name":"Chronomancer","maxXp":24000000000000,"income":64000000,"group":"Advanced arcana","tile":2,"requirements":{"Archmage":25,"All Seeing Eye":50}},
  {"name":"Imperator","maxXp":96000000000000,"income":256000000,"group":"Advanced arcana","tile":3,"requirements":{"Chronomancer":50,"Temporal Dimension":100}},
  {"name":"All Seeing Eye","maxXp":100,"effect":0.0027,"description":"Arcane and Void pay","group":"Advanced arcana","tile":4,"requirements":{"Archmage":10}},
@@ -72,12 +72,12 @@ entries['Alignment Resonance']={
  maxXp:100,effect:0.2,description:'Alignment gain',requirements:{Archmage:25}
 };
 for(const [name,group,art,rank,required,expense,effect,description] of [
- ['Astral tower','Properties','Small palace','Astral scholar',10,60000000,260,'Happiness'],
- ['Celestial citadel','Properties','Grand palace','Archmage',25,2000000000,330,'Happiness'],
- ['Planar sanctum','Properties','Mansion','Chronomancer',50,8000000000,420,'Happiness'],
+ ['Astral tower','Properties','Small palace','Astral scholar',20,60000000,260,'Happiness'],
+ ['Celestial citadel','Properties','Grand palace','Archmage',20,1000000000,330,'Happiness'],
+ ['Planar sanctum','Properties','Mansion','Chronomancer',35,5000000000,420,'Happiness'],
  ['Star chart','Misc','Book','Astral scholar',10,30000000,1.2,'Advanced Magic skill XP'],
- ['Astral lens','Misc','Sapphire charm','Archmage',25,1000000000,1.35,'Advanced Magic skill XP'],
- ['Chronometer','Misc','Study desk','Chronomancer',50,4000000000,1.5,'Advanced Magic skill XP']
+ ['Astral lens','Misc','Sapphire charm','Archmage',10,400000000,1.35,'Advanced Magic skill XP'],
+ ['Chronometer','Misc','Study desk','Chronomancer',15,1500000000,1.5,'Advanced Magic skill XP']
 ]){
  entries[name]={name,group,tile:entries[art].tile,rank,expense,effect,description,requirements:{[rank]:required,Coins:100*expense}};
 }
