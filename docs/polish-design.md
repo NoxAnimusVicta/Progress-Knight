@@ -42,4 +42,28 @@ For each batch, replay earned problem saves, run core progression and save regre
 
 ## Delivery status
 
-First batch: implemented and verified for release `guidance-polish-1`. Core regression checks, earned checkpoint tests and nine Chromium control regressions passed. Both Orb claims, confirmation ordering, cancellation and actual claims passed at 320 and 390 pixel widths. At 320 pixels the ready Orb button begins around 709 pixels down instead of the previously measured 1540; compacting the header remains separate work. Items 5 through 15: planned. No balance changes are part of this pass.
+First batch: implemented and verified in `guidance-polish-1`.
+
+Items 5 through 15: implemented and verified for `remaining-polish-1`. No balance changes are part of this release.
+
+- Current job and skill links jump to and focus their existing rows, including after death. Guidance links open the relevant job, skill or shop row.
+- Shop lists the remembered plan. Temporary purchases no longer replace an earned plan; Save current loadout explicitly replaces it. Restore names restored items and separates locked requirements from unaffordable net income. Existing saves and backup format remain compatible.
+- The first Orb announces its XP bonus and the loadout shortcut.
+- On mobile, scrolling collapses the portrait and secondary profile details while retaining age, lifespan, cash, income, happiness, training links and tabs. At both tested widths the scrolled controls measure about 159 pixels high. Full details return at the top.
+- Negative projected shop income includes savings runway in game days. The player can still deliberately equip a deficit.
+- The Super Heart screen folds optional shop guidance under Continue this life. The disclosure survives ticks and tab changes.
+- Payout forecasts name the first threshold beyond the projected total when appropriate. Void 908.11 plus 284.52 correctly leaves 7.37 to 1200.
+- Relevant alignment and Void milestone forecasts explain the resource versus XP memory tradeoff when the career climb is unfinished.
+- Shop compares current job and skill XP before and after a proposed equipment or property change using the production rate function with an isolated loadout argument. Rendering previews does not change the save.
+- Amulet and Heart guidance can identify one available, sustainably affordable upgrade that improves the currently trained job or skill before a reset. Advice follows the current training effect rather than the item's label.
+- Evil and Angelic have separate short age 300 passages inside Amulet only. Their mechanics remain mirrored.
+
+## Verification of the remaining improvements
+
+All core regression checks, prior earned Orb and Heart checks, loadout backup round trips, and nine Chromium control stability checks passed. New earned checkpoint checks compare the candidate with published commit `92bfd867f332b569a6a01853db0e70e36abe1bba`: all task XP rates, income, lifespan, happiness, payouts, a minute of foreground progression at developer speed 1, and every available reset match across six alignment, early Void, late Void and finale checkpoints.
+
+New functional tests cover independent loadout plans, explicit saving, restoration reasons, plan retention through Rebirth, preview purity and agreement with actual equipment, deficit runway, following thresholds, relevant upgrade advice and finale disclosure. The existing ten minute 1× Wraith replay also passed.
+
+Chromium checks at 320 by 640 and 390 by 844 cover active row navigation, sticky header compaction, focus and scroll retention, navigation after death, temporary purchases, explicit plan saving, storage restoration, the first Orb notice and finale disclosure across renders and tabs. Screenshot inspection confirms the compact overview and active row remain visible without horizontal overflow. These are browser and checkpoint regressions, not a new full campaign or a physical iPhone Safari test.
+
+Runnable regression entry points in the repository are `verify.cjs`, `polish-check.cjs` and `remaining-polish-check.cjs`. The latter two use earned fixtures retained in the working project's QA directories; mechanics comparison in the latter uses the pinned published commit above. Browser evidence and harnesses are retained under `qa-planner/remaining-polish` in the working project.
