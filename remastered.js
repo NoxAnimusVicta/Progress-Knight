@@ -659,6 +659,7 @@ function progressGuidance(){
  if(state.superHeart||state.heartPair)return '';
  const wrap=body=>'<section class="card"><h3>Next steps</h3>'+body+'</section>';
  if(state.voidHeart){
+   if(relicReady('Second Heart'))return wrap('<p><b>Second Heart ready.</b> Draw out the second Heart above, then combine both Hearts. Embrace Void remains an optional reset and clears this life’s claim prerequisites.</p>');
    const groups=['The Arcane Association','Advanced arcana','The Void'];
    const nextJob=groups.flatMap(group=>catalog.filter(e=>e.income&&e.group===group)).find(e=>remaining(e.name).length);
    const milestones=[...new Set([...catalog.filter(e=>
@@ -671,7 +672,7 @@ function progressGuidance(){
    const influence=state.Void>=1?'<p>Void Influence · +'+voidInfluencePayout()+' base Void gain'+
      (nextInfluence?' · next +1 at level '+formatVoid(nextInfluence):'')+'.</p>':'';
    const remainingRelic=relicRequirements('Second Heart').find(([name,current,goal])=>name!=='Void'&&current<goal);
-   return wrap('<p>'+milestone+'</p>'+payoutGuidance('Void',voidGain(),target)+influence+
+   return wrap(survivalGuidance(200)+'<p>'+milestone+'</p>'+payoutGuidance('Void',voidGain(),target)+influence+
      (nextJob?guidanceTarget(nextJob):remainingRelic?'<p>Second Heart · '+remainingRelic[0]+' '+fmt(remainingRelic[1])+' / '+fmt(remainingRelic[2])+'</p>':''));
  }
  if(state.voidPath)return '';
@@ -680,7 +681,8 @@ function progressGuidance(){
    if(age()<65&&!state.orbs.Evil&&!state.orbs.Angelic)return '';
    if(age()<200&&!state.orbs.Evil&&!state.orbs.Angelic)return wrap('<p>The eye changes at age 200.</p>'+survivalGuidance(200));
    const paths=['Evil','Angelic'].filter(path=>!state.orbs[path]);
-   return wrap('<p>'+paths.join(' or ')+' opens at age 200. Both paths award an orb for the amulet.</p>');
+   const secured=['Evil','Angelic'].filter(path=>state.orbs[path]).map(path=>path+' Orb secured.').join(' ');
+   return wrap((secured?'<p>'+secured+'</p>':'')+survivalGuidance(200)+'<p>'+paths.join(' or ')+' opens at age 200. Both paths award an orb for the amulet.</p>');
  }
  const payoutSkills=side==='Evil'?['Evil control','Blood meditation']:['Pure Heart','Spiritual Meditation'];
  const milestones=Array.from(new Set(catalog.filter(e=>pathResource[e.group]===side).map(e=>e.requirements[side]))).sort((a,b)=>a-b);
@@ -719,7 +721,9 @@ function list(){
    const feedback=selected&&e.maxXp?levelGainLabel(n):'';
    const xpNote=e.maxXp?(dead()?' · '+fmt(state.xp[n]||0)+' / '+fmt(threshold(n))+' XP':' · '+fmt(rate(n))+' XP/day'):'';
    const action=e.income?'job':e.maxXp?'skill':(g==='Properties'||g==='Void properties')?'home':'gear';
-   const info=(n==='Absolute Wish'||n==='Void Embodiment')?('+'+formatVoid(level(n)*(n==='Absolute Wish'?0.025:e.effect))+' base Void · +'+formatVoid(voidGain())+' total on Embrace'):
+   const payoutResource=['Evil control','Blood meditation'].includes(n)?'Evil':['Pure Heart','Spiritual Meditation'].includes(n)?'Angelic':null;
+   const info=payoutResource?'+'+effect(n).toFixed(2)+' base '+payoutResource+' on Embrace':
+     (n==='Absolute Wish'||n==='Void Embodiment')?('+'+formatVoid(level(n)*(n==='Absolute Wish'?0.025:e.effect))+' base Void · +'+formatVoid(voidGain())+' total on Embrace'):
      n==='Void Influence'?'×'+effect(n).toFixed(2)+' '+e.description+' · +'+voidInfluencePayout()+' base Void':
      n==='Mind Seize'?'÷'+effect(n).toFixed(2)+' Happiness':
      e.income?fmt(pay(n))+' coins/day':e.maxXp?(e.isPlusDescription?'+':'×')+effect(n).toFixed(2)+' '+e.description:entryReward(e);
@@ -758,7 +762,7 @@ function amulet(){
    };
    const title=state.superHeart?'Super Void Heart':state.heartPair?'Two Void Hearts':state.voidHeart?'Void Heart':'The twin sockets';
    const story=state.superHeart?'<strong>Milestone complete</strong><br>Both Hearts beat as one. Your Heart XP multiplier and Void gained on each claim are permanently doubled. You can continue this life.':state.heartPair?'Two Hearts rest in the amulet. Turn them together to seal the bond.':state.voidHeart?'The fused orbs beat as one. Collected Void strengthens all XP and income.':'The stones draw close whenever your pulse falters. At the end of this life, set them both into the copper eye to create the Void Heart.';
-   const details=pending==='Void Heart'?'Consume the amulet and both orbs. Both orb XP bonuses end. Be reborn at 14 with the Void Heart. Current levels, possessions and XP memories reset.':pending==='Super Void Heart'?'The Heart XP multiplier becomes twice your life number, and Void gain doubles permanently. This life continues.':pending==='Embrace Void'?'Gain '+voidGain()+' Void. Current levels and all previous XP memories are cleared.':pending==='Rebirth'?'Begin a new life with your current levels as XP memories.':'Begin a new life. Current levels and XP memories reset. Void and permanent bonuses carry over.';
+   const details=pending==='Void Heart'?'Consume the amulet and both orbs. Both orb XP bonuses end. Be reborn at 14 with the Void Heart. Current levels, possessions and XP memories reset.':pending==='Super Void Heart'?'The Heart XP multiplier becomes twice your life number, and Void gain doubles permanently. This life continues.':pending==='Embrace Void'?'Gain '+voidGain()+' Void. Current levels and all previous XP memories are cleared.':pending==='Rebirth'?'Begin a new life with your current levels as XP memories.':'Begin a new life. Clears coins, property, equipment, current levels, XP memories and shop earnings. Keeps '+formatVoid(state.Void)+' Void and permanent bonuses.';
    return '<h2>'+title+'</h2>'+(state.voidHeart?heartMilestoneArtwork(title):sprite(artIndex.icons_amulet_65,76)+sprite(artIndex.icons_angelicorb,50)+sprite(artIndex.icons_evilorb,50))+'<p>'+story+'</p><p>Void · '+formatVoid(state.Void)+(state.voidHeart?'<br>Heart · all XP ×'+fmt(heartXpMultiplier())+'<br>Void &middot; all XP &times;'+formatVoid(voidXpMultiplier())+' &middot; income &times;'+formatVoid(voidIncomeMultiplier())+'<br>Void skill training &times;'+formatVoid(Math.max(1,state.Void)):'')+'</p>'+
      (!state.voidHeart?heartForge():'')+
      available.filter(a=>a!=='Void Heart').map(a=>['Second Heart','Super Void Heart'].includes(a)?'<button class="primary" data-act="ask:'+a+'">'+titles[a]+'</button>':button('ask:'+a,titles[a])).join(' ')+
@@ -777,11 +781,14 @@ function amulet(){
  const chapter=years>=300&&(state.Evil||state.Angelic)?'broken':years>=200?(state.Evil?'evil':state.Angelic?'angelic':'paths'):years>=65?'eye':years>=45?'etching':'found';
  const inspection=years<65?'<p>The lid holds fast under your thumb.</p>':chapter==='eye'?'<p>Touch the eye to wake at fourteen. Your coins and equipment stay behind. Each remembered job or skill grants ×(1 + its level / 10) XP in your next life.</p><p>Concentration · ×'+(1+level('Concentration')/10).toFixed(1)+' next life. Around the rim are two hundred small notches.</p>':'';
  const artwork=sprite(artIndex['icons_amulet_'+art],90);
- return '<h2>Amulet</h2>'+(inspection?button('inspect',artwork+'<br>Inspect amulet'):artwork)+amuletStory[chapter]+heartForge()+progressGuidance()+
+ const readyOrb=actions.find(a=>a.endsWith(' orb'));
+ const confirmation=pending?'<div class="card"><p>'+(pending==='Rebirth'?'Your current levels become your next life’s XP memories.':'This resets your current levels and XP memories. Your earned orbs carry forward.')+'</p>'+button('accept',pending==='Embrace Void'?'Confirm Void':('Confirm '+pending))+' '+button('cancel','Keep playing')+'</div>':'';
+ const orbClaim=readyOrb?'<button class="primary" data-act="ask:'+readyOrb+'">'+sprite(artIndex['icons_'+readyOrb.split(' ')[0].toLowerCase()+'orb'],44)+' Claim '+readyOrb.split(' ')[0]+' Orb · ×5 skill XP</button>':'';
+ return '<h2>Amulet</h2>'+(inspection?button('inspect',artwork+'<br>Inspect amulet'):artwork)+amuletStory[chapter]+heartForge()+orbClaim+(pending===readyOrb?confirmation:'')+progressGuidance()+
  (state.Evil&&!state.orbs.Evil?relicProgress('Evil'):state.Angelic&&!state.orbs.Angelic?relicProgress('Angelic'):'')+
  (inspectingAmulet?inspection:'')+
- actions.map(a=>button('ask:'+a,a==='Rebirth'?'Touch the eye':a.endsWith('orb')?sprite(artIndex['icons_'+a.split(' ')[0].toLowerCase()+'orb'],44)+' Claim '+(a==='Angelic orb'?'Angelic Orb':'Evil Orb')+' · ×5 skill XP':embraceLabel(a,alignmentGain(a)))).join(' ')+
- (pending?'<div class="card"><p>'+(pending==='Rebirth'?'Your current levels become your next life’s XP memories.':'This resets your current levels and XP memories. Your earned orbs carry forward.')+'</p>'+button('accept',pending==='Embrace Void'?'Confirm Void':('Confirm '+pending))+' '+button('cancel','Keep playing')+'</div>':'')+
+ actions.filter(a=>a!==readyOrb).map(a=>button('ask:'+a,a==='Rebirth'?'Touch the eye':embraceLabel(a,alignmentGain(a)))).join(' ')+
+ (pending!==readyOrb?confirmation:'')+
  '<p>Lives lived · '+state.life+'<br>Evil · '+state.Evil.toFixed(2)+'　Angelic · '+state.Angelic.toFixed(2)+'</p>'+Object.keys(state.orbs).map(o=>sprite(artIndex['icons_'+o.toLowerCase()+'orb'])+' '+o+' orb').join(' ')+
  (canRestoreLoadout()?'<p>Use Restore affordable loadout in Shop to equip remembered selections after rebuilding their unlocks.</p>':'');
 }
